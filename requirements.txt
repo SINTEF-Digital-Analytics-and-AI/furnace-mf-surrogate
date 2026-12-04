@@ -1,0 +1,7 @@
+numpy==1.26.*
+scipy
+scikit-learn
+pandas
+matplotlib==3.10.*
+torch==2.6.0
+pytest

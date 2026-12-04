@@ -1,0 +1,13 @@
+# COMSOL data and large result files: archived on Zenodo (see README)
+data/*
+!data/README.md
+results/mf_compare/*/results.pkl
+results/lin_lift_errors_lag16h/
+# outputs of the scripts
+figures/
+results/numbers.tex
+logs/
+**/checkpoints/
+__pycache__/
+*.pyc
+.DS_Store

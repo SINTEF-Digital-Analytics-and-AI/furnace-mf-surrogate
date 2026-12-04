@@ -1,0 +1,51 @@
+{
+ "block_eval_nodes": {
+  "nodes-2d-eval": {
+   "text": "685",
+   "value": 685,
+   "source": "results/mf_compare results.pkl (region crucibles_and_wall)"
+  },
+  "nodes-3d-eval": {
+   "text": "5\\,451",
+   "value": 5451,
+   "source": "results/mf_compare results.pkl (region crucibles_and_wall)"
+  }
+ },
+ "block_errors": {
+  "err-cru-nodes": {
+   "text": "72",
+   "value": 72.46376811594203,
+   "source": "results/lin_lift_errors_lag16h (lin_lift_error_locations.py logic)"
+  },
+  "err-cru-share": {
+   "text": "94",
+   "value": 94.27835051546391,
+   "source": "results/lin_lift_errors_lag16h (lin_lift_error_locations.py logic)"
+  },
+  "err-far": {
+   "text": "0.0",
+   "value": 0.0,
+   "source": "results/lin_lift_errors_lag16h (lin_lift_error_locations.py logic)"
+  },
+  "err-near": {
+   "text": "82",
+   "value": 82.02749140893471,
+   "source": "results/lin_lift_errors_lag16h (lin_lift_error_locations.py logic)"
+  },
+  "err-steps-near": {
+   "text": "24",
+   "value": 24.16861826697893,
+   "source": "results/lin_lift_errors_lag16h (lin_lift_error_locations.py logic)"
+  },
+  "err-top-floor": {
+   "text": "0.2",
+   "value": 0.20920053124427795,
+   "source": "results/lin_lift_errors_lag16h (lin_lift_error_locations.py logic)"
+  },
+  "err-top-lift": {
+   "text": "6.8",
+   "value": 6.763241767883301,
+   "source": "results/lin_lift_errors_lag16h (lin_lift_error_locations.py logic)"
+  }
+ }
+}

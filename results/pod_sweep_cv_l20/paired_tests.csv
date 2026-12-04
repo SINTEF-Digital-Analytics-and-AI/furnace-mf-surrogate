@@ -1,0 +1,4 @@
+modes,x,y,n,mean_diff,median_diff,y_better,wilcoxon_p
+48,"A: NN lift, HF-LF","B: linear lift, HF-W.LF",35,0.36607645776453945,0.357852218645479,35,5.820766091346741e-11
+48,ref: linear lift alone,"B: linear lift, HF-W.LF",35,0.004348744890680269,0.003761742338838206,30,2.896995283663273e-07
+48,"B: linear lift, HF-W.LF",ref: POD floor,35,0.12372154150005171,0.0732366034633532,35,5.820766091346741e-11

@@ -1,0 +1,6 @@
+key,item,seconds,machine
+lift-48,"linear lift, 48 modes (785 regressors): 2D field -> 3D field, one run",0.00136081,"Intel(R) Xeon(R) Processor @ 2.30GHz, 2 CPUs, Linux; numpy 2.5.3, torch 2.15.0+cu132, 2 threads"
+mfpod-16,"MF-POD, 16 modes, 10 members (57392 parameters each): 2D field -> 3D field, one run",0.00691255,"Intel(R) Xeon(R) Processor @ 2.30GHz, 2 CPUs, Linux; numpy 2.5.3, torch 2.15.0+cu132, 2 threads"
+mfpod-48,"MF-POD, 48 modes, 5 members (66384 parameters each): 2D field -> 3D field, one run",0.00464917,"Intel(R) Xeon(R) Processor @ 2.30GHz, 2 CPUs, Linux; numpy 2.5.3, torch 2.15.0+cu132, 2 threads"
+fit-48,"fitting the linear lift, 48 modes, 22 training runs (one ridge penalty)",0.0288676,"Intel(R) Xeon(R) Processor @ 2.30GHz, 2 CPUs, Linux; numpy 2.5.3, torch 2.15.0+cu132, 2 threads"
+pod,POD bases (3D 48 + 2D 64 modes) and projections of 35 runs,0.579937,"Intel(R) Xeon(R) Processor @ 2.30GHz, 2 CPUs, Linux; numpy 2.5.3, torch 2.15.0+cu132, 2 threads"
