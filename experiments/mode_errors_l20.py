@@ -1,6 +1,5 @@
 """Per-mode error of the MF-POD LSTM (A) vs the linear lift at 48 modes, redone on the L2 0 models of
-results/pod_sweep_cv_l20 (paper §6 TODO; the first version, mode_errors.py, used the L2 1e-6 models of
-results/pod_sweep_ntrain). Run from the repository root, on the machine that trained the checkpoints
+results/pod_sweep_cv_l20 (Section 5.2 of the paper). Run from the repository root, on the machine that trained the checkpoints
 (the POD basis signs depend on the BLAS build; the reload is checked against the saved by_run files).
 
   python experiments/mode_errors_l20.py            # writes results/mode_errors_l20_by_fold.csv

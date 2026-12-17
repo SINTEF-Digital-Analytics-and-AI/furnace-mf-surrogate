@@ -2,7 +2,7 @@
 """
 lin_lift_lag_check.py -- which time lags should the linear lift use?
 
-The improved linear lift (lin_lift_2d_check.py, run_pod_sweep.py --lin-lift-2d-modes 64) regresses the HF POD
+The improved linear lift (run_pod_sweep.py --lin-lift-2d-modes 64) regresses the HF POD
 coefficients on lf_on_hf_pod + the first 64 modes of the 2D field on its own basis, each at a fixed set of lags
 (default 0, 1, 2, 4, 8 steps; 1 step = 0.5 h). This script compares lag sets on the linear lift ALONE (no network):
 per fold and HF mode count the dataset is built once, and each lag set is fitted on the training runs with its
@@ -60,6 +60,7 @@ def parse_args():
     p.add_argument('--features', choices=['hf+2d', 'hf'], default='hf+2d',
                    help="regressors: lf_on_hf_pod + 2D-basis modes ('hf+2d', default) or lf_on_hf_pod only ('hf')")
     p.add_argument('--out', default='results/lin_lift_lags')
+    p.add_argument('--fresh', action='store_true', help='delete the rows already in <out> first')
     p.add_argument('--summary-only', action='store_true')
     return p.parse_args()
 
@@ -91,6 +92,10 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     if a.summary_only:
         summarize(a.out); return
+    if a.fresh:
+        for f in ('by_run.csv', 'val.csv', 'features.txt'):
+            if os.path.exists(os.path.join(a.out, f)):
+                os.remove(os.path.join(a.out, f))
     # rows are appended, so one --out must hold one feature set (the rows do not record it)
     tag = os.path.join(a.out, 'features.txt')
     if os.path.exists(tag):

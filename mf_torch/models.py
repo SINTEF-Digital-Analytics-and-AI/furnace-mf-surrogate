@@ -22,7 +22,7 @@ ProgressiveMFNetwork
         every new level. This is what the TF code actually does: it sets
         `prev_model.encoder.trainable = False`, while `output_prev.trainable = False`
         acts on a tensor and has no effect, so the previous decoders stay in the
-        optimiser (verified from the saved weights of run_20260914_164551: level-0
+        optimiser (verified from saved weights of a run of that code: level-0
         decoder weights change by 24-41 % while level 1 trains). Earlier levels'
         standalone predictions are then no longer preserved.
       * `latent_rescale=True`: learnable scalars (initialised at 0) on the previous
@@ -227,7 +227,7 @@ class MFPODLSTM(nn.Module):
 
 # --------------------------------------------------------------------------
 class LiftFeatureMLP(nn.Module):
-    """Dense network applied to each time step separately (planned experiment 1, paper §5):
+    """Dense network applied to each time step separately (methods D-F of run_pod_sweep.py, not in the paper):
     a linear path plus a small tanh MLP, so it contains the linear lift as a special case.
     Input: (B, T, d_in) features (e.g. 'lift_x'); output: (B, T, d_out)."""
     def __init__(self, d_in: int, d_out: int, hidden: int = 64, layers: int = 2):

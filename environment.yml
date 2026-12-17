@@ -3,12 +3,6 @@ channels:
   - conda-forge
 dependencies:
   - python=3.11
-  - numpy=1.26
-  - scipy
-  - scikit-learn
-  - pandas
-  - matplotlib=3.10
-  - pytest
   - pip
   - pip:
-      - torch==2.6.0      # the networks were trained with 2.6.0 + CUDA 12.4; pick the build for your GPU
+      - -r requirements.txt

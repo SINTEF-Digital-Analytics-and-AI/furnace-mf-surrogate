@@ -1,7 +1,9 @@
+# The networks were trained with torch 2.6.0 + CUDA 12.4; pick the build for your GPU.
+# The analysis and the linear-lift results were checked with exactly these versions.
 numpy==1.26.*
-scipy
-scikit-learn
-pandas
+scipy==1.17.*
+scikit-learn==1.9.*
+pandas==3.0.*
 matplotlib==3.10.*
 torch==2.6.0
 pytest

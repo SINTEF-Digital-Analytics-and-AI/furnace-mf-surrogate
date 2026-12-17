@@ -6,8 +6,9 @@ r"""make_numbers.py -- every result number the paper quotes, computed from the r
 
 In LaTeX: \input{numbers} in the preamble, then \res{key}, e.g. \res{lift-mae-48}. An unknown key prints
 ??key?? in bold red and gives a LaTeX warning, so a renamed or missing number cannot pass silently.
-Never type a result number into the paper by hand: add a key here instead. RESULTS.md (repository root)
-says which result folder is canonical for which claim.
+Never type a result number into the paper by hand: add a key here instead. The table in README.md says which
+result folder belongs to which claim. Numbers whose inputs are not in the repository (the COMSOL data and the
+large intermediate files) are read from results/large_inputs_cache.json when those inputs are missing.
 
 Needs numpy and pandas only (no scipy, no torch). Paired tests are computed here:
   - Wilcoxon signed-rank, two-sided, exact null distribution (scipy's default for n <= 50 without ties;
@@ -32,6 +33,7 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 RES = os.path.join(ROOT, 'results')
+from mf_torch.paths import DATA_DIR  # noqa: E402
 K, N_TEST, N_VAL = 5, 7, 6                 # 5-fold CV over 35 runs: 22 train / 6 val / 7 test per fold
 
 VALUES, RAW, SOURCES = {}, {}, {}
@@ -131,8 +133,8 @@ def read_by_run(path, value='mae', **match):
 
 
 def read_by_run_folds(folder, **match):
-    """As read_by_run, from the per-fold files by_run_pod*_f*.csv. Use these for run_pod_sweep folders:
-    their by_run.csv / summary.csv only hold the modes of the last invocation."""
+    """As read_by_run, from the per-fold files by_run_pod*_f*.csv. The folder's by_run.csv holds
+    the same rows once run_pod_sweep.py --summary-only has been run."""
     out = defaultdict(dict)
     for f in sorted(glob.glob(os.path.join(folder, 'by_run_pod*_f*.csv'))):
         for model, d in read_by_run(f, **match).items():
@@ -150,7 +152,7 @@ def mean(d):
 
 # ----------------------------------------------------------------------------- blocks
 def block_cv16():
-    """Table 2: MF-POD vs progressive, 16 modes, L2 1e-6, 5-fold CV (results/mf_compare, aggregate_cv.py)."""
+    """Table 1: MF-POD vs progressive, 16 modes, L2 1e-6, 5-fold CV (results/mf_compare, aggregate_cv.py)."""
     import aggregate_cv as AG
     src = 'results/mf_compare (aggregate_cv.py)'
     g = AG.load_groups(os.path.join(RES, 'mf_compare'))
@@ -178,11 +180,10 @@ def block_cv16():
         put(f'cv16-{case}-folds', f"{r['folds_a']}/{K}", r['folds_a'], src)
         put(f'cv16-{case}-pw', pval(r['p_w']), r['p_w'], src)
         put(f'cv16-{case}-pfold', pval(r['p_fold']), r['p_fold'], src)
-    # the residual-vs-direct-target follow-up (results/mf_compare_residual_vs_hf) is not wired in yet
 
 
 def block_signals():
-    """Energy-signal study (Table 3): MF-POD, 16 modes, L2 1e-6, 5-fold CV, with net energy (input minus the
+    """Energy-signal study (Table 2): MF-POD, 16 modes, L2 1e-6, 5-fold CV, with net energy (input minus the
     3D cooling energy), cumulative input energy, or instantaneous power (results/mf_compare, aggregate_cv.py)."""
     import aggregate_cv as AG
     src = 'results/mf_compare (aggregate_cv.py)'
@@ -215,7 +216,7 @@ def block_reference(refresh):
     """POD floor at 16 modes and the 2D field rotated to 3D (Fig. 4 dashed lines)."""
     cache = os.path.join(RES, 'paper_reference_levels.json')
     if refresh or not os.path.exists(cache):
-        spec = importlib.util.spec_from_file_location('poster', os.path.join(ROOT, 'analysis', 'figures.py'))
+        spec = importlib.util.spec_from_file_location('figures', os.path.join(ROOT, 'analysis', 'figures.py'))
         P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)
         raw, proj, floor = P.reference_levels()
         json.dump(dict(rot_raw=float(raw), rot_proj16=float(proj), floor16=float(floor)), open(cache, 'w'), indent=1)
@@ -254,6 +255,12 @@ def block_mfpod_modes():
         put(f'mfpod-won-{m}', f"{r['a_better']}/{r['n']}", r['a_better'], src)      # runs where the lift is better
         put(f'mfpod-pfold-{m}', pval(r['p_fold']), r['p_fold'], src)
     put('cv16-mfpod-noltwo-mae', VALUES['mfpod-mae-16'], RAW['mfpod-mae-16'], src)
+    # the same network with an L2 penalty of 1e-6 (10 members, up to 2000 epochs): above 1 degC at every mode count
+    src = 'results/pod_sweep_l2_1e-6 (per-fold files)'
+    for m in (16, 32, 48):
+        a = read_by_run_folds(os.path.join(RES, 'pod_sweep_l2_1e-6'), modes=m)['A: NN lift, HF-LF']
+        assert len(a) == 35, (m, len(a))
+        put(f'mfpod-ltwo-mae-{m}', num(mean(a), 2), mean(a), src)
 
 
 def block_info48():
@@ -482,7 +489,7 @@ def block_timing():
 
 def block_data():
     """Model and data facts (data, results/mf_compare)."""
-    spec = importlib.util.spec_from_file_location('poster', os.path.join(ROOT, 'analysis', 'figures.py'))
+    spec = importlib.util.spec_from_file_location('figures', os.path.join(ROOT, 'analysis', 'figures.py'))
     P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)
     pmax, e = 0.0, []
     for i in range(1, 36):
@@ -512,12 +519,21 @@ def block_data():
     noisy = simulate_unreliable_pyrometer_batch(pt, np.arange(61) * 0.5, seed=7)
     dev = (pt - noisy)[pt > 1500.0]
     put('pyro-median-dev', num(float(np.median(dev)), 0), float(np.median(dev)),
-        'data/PW*_Results.csv + mf_torch.comsol_io.simulate_unreliable_pyrometer_batch (seed 7, readings above 1500 degC)')
+        src + ' + mf_torch.comsol_io.simulate_unreliable_pyrometer_batch (seed 7, readings above 1500 degC)')
+    src_p = src + ' + mf_torch.comsol_io.simulate_unreliable_pyrometer_batch (seed 7, readings above 1500 degC)'
+    v = 100 * float(np.mean(dev >= 90))
+    put('pyro-share-low', num(v, 0), v, src_p + ': share 90-100 degC below the truth (%)')
+    v = 100 * float(np.mean(dev <= 15))
+    put('pyro-share-near', num(v, 0), v, src_p + ': share within 15 degC of the truth (%)')
+    step = np.abs(np.diff(pt, axis=1))[pt[:, 1:] > 1500.0]          # change of the true reading into a step above 1500 degC
+    v = float(np.median(step))
+    put('pyro-step-change', num(v, 0), v, src + ': median |change| of the true 3D pyrometer reading per 0.5 h step, '
+                                                'steps above 1500 degC')
 
 
 def block_eval_nodes():
     """Evaluated node counts (region crucibles_and_wall), from one results.pkl of the CV runs."""
-    spec = importlib.util.spec_from_file_location('poster', os.path.join(ROOT, 'analysis', 'figures.py'))
+    spec = importlib.util.spec_from_file_location('figures', os.path.join(ROOT, 'analysis', 'figures.py'))
     P = importlib.util.module_from_spec(spec); spec.loader.exec_module(P)
     r = P.cv_runs('base_2d_all')[0]
     n = r['T_3d_test'].shape[0]
@@ -526,31 +542,36 @@ def block_eval_nodes():
     put('nodes-2d-eval', f'{n2:,}'.replace(',', '\\,'), n2, 'results/mf_compare results.pkl (region crucibles_and_wall)')
 
 
-# Blocks that read the large intermediate files (results.pkl of the base_2d_all CV runs, the lift's error fields).
-# These are not in the git repository but in the data archive (see README). Without them, the keys these blocks
-# give are read from results/large_inputs_cache.json, which a run with the files present (re)writes.
-LARGE_CACHE = os.path.join(RES, 'large_inputs_cache.json')
-LARGE_BLOCKS = {
-    'block_eval_nodes': 'mf_compare/run_*_base_2d_all_f[0-4]/results.pkl',
-    'block_errors': 'lin_lift_errors_lag16h/err_hf48_fold*.npz',
+# Blocks whose inputs are not in the git repository: the COMSOL data, and two large intermediate files (results.pkl of
+# the base_2d_all CV runs, the lift's error fields). Without those inputs the keys of a block are read from
+# results/large_inputs_cache.json, which a run with the inputs present (re)writes.
+EXTERNAL_CACHE = os.path.join(RES, 'large_inputs_cache.json')
+EXTERNAL_BLOCKS = {        # block -> [(files, how many must be there)]
+    'block_eval_nodes': [(os.path.join(RES, 'mf_compare/run_*_base_2d_all_f[0-4]/results.pkl'), K)],
+    'block_errors': [(os.path.join(RES, 'lin_lift_errors_lag16h/err_hf48_fold*.npz'), K)],
+    'block_data': [(os.path.join(DATA_DIR, 'PW*_Results.csv'), 35), (os.path.join(DATA_DIR, 'PW1_T[23]D.csv'), 2)],
 }
 
 
-def run_large_blocks():
-    cache = json.load(open(LARGE_CACHE)) if os.path.exists(LARGE_CACHE) else {}
-    for name, pattern in LARGE_BLOCKS.items():
-        if glob.glob(os.path.join(RES, pattern)):
+def run_external_blocks():
+    cache = json.load(open(EXTERNAL_CACHE)) if os.path.exists(EXTERNAL_CACHE) else {}
+    computed = False
+    for name, needs in EXTERNAL_BLOCKS.items():
+        missing = [os.path.relpath(p, ROOT) for p, n in needs if len(glob.glob(p)) < n]
+        if not missing:
             before = set(VALUES)
             globals()[name]()
             cache[name] = {k: dict(text=VALUES[k], value=RAW[k], source=SOURCES[k]) for k in sorted(set(VALUES) - before)}
+            computed = True
         else:
             if name not in cache:
-                raise FileNotFoundError(f'{name}: no results/{pattern} and no cached values in {LARGE_CACHE}')
-            print(f'[note] {name}: results/{pattern} not found, using the cached values in '
-                  f'{os.path.relpath(LARGE_CACHE, ROOT)}')
+                raise FileNotFoundError(f'{name}: {missing} not found and no stored values in {EXTERNAL_CACHE}')
+            print(f'[note] {name}: {", ".join(missing)} not found, using the stored values in '
+                  f'{os.path.relpath(EXTERNAL_CACHE, ROOT)}')
             for k, v in cache[name].items():
-                put(k, v['text'], v['value'], v['source'] + ' (cached)')
-    json.dump(cache, open(LARGE_CACHE, 'w'), indent=1, default=float)
+                put(k, v['text'], v['value'], v['source'])
+    if computed:
+        json.dump(cache, open(EXTERNAL_CACHE, 'w'), indent=1, default=float)
 
 
 # ----------------------------------------------------------------------------- output
@@ -558,7 +579,7 @@ def write(out_tex, out_json):
     stamp = datetime.datetime.now().strftime('%Y-%m-%d %H:%M')
     with open(out_tex, 'w') as f:
         f.write(f'% Generated by analysis/make_numbers.py on {stamp}. Do not edit by hand: rerun the script.\n')
-        f.write('% Use \\res{key}; the source of each key is in results/paper_numbers.json, overview in RESULTS.md.\n')
+        f.write('% Use \\res{key}; the source of each key is in results/paper_numbers.json, overview in README.md.\n')
         f.write('\\makeatletter\n')
         f.write('\\providecommand{\\res}[1]{\\ifcsname res@#1\\endcsname\\csname res@#1\\endcsname'
                 '\\else\\textbf{\\textcolor{red}{??#1??}}\\PackageWarning{numbers}{Unknown result key `#1\'}\\fi}\n')
@@ -576,8 +597,8 @@ def main():
     ap.add_argument('--refresh-fields', action='store_true', help='recompute the 2D-rotated reference level')
     a = ap.parse_args()
     block_cv16(); block_signals(); block_reference(a.refresh_fields); block_ablation(); block_mfpod_modes(); block_info48()
-    block_ntrain(); block_extrap(); block_lift_details(); block_level_order(); run_large_blocks()
-    block_timing(); block_data()
+    block_ntrain(); block_extrap(); block_lift_details(); block_level_order(); run_external_blocks()
+    block_timing()
     write(a.out, a.json)
     print(f'{len(VALUES)} numbers -> {os.path.relpath(a.out, ROOT)}, {os.path.relpath(a.json, ROOT)}')
 

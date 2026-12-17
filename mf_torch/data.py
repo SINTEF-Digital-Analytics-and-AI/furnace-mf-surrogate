@@ -78,7 +78,7 @@ class DataConfig:
     # Runs pw1..pw<n_regular> are the "regular" schedules; the rest "irregular".
     n_regular: int = 15
 
-    # Data sources (same toggles as the original MF-POD code)
+    # Data sources. The Firedrake options read .npz files of another solver (not used for the paper, not included)
     use_firedrake_2d: bool = False
     use_firedrake_3d: bool = False
     comsol_dir: str = DATA_DIR
@@ -98,9 +98,9 @@ class DataConfig:
     # Linear lift (modality 'lf_lin_pod'): lags in time steps of lf_on_hf_pod used as
     # regressors (0 = current step; earlier steps are edge-padded at the start of a run),
     # and the ridge penalty relative to the mean diagonal of X^T X (0 = plain least squares).
-    # The default 1e-6 is NOT harmless: lin_lift_2d_check.py (2026-10-16) picked 1e-8 on the
-    # validation runs in every fold, which lowers the lift-alone test MAE by 0.10-0.16 degC.
-    # The default is kept at 1e-6 so earlier results (results/pod_sweep) stay reproducible.
+    # The default 1e-6 is NOT harmless: validation runs picked 1e-8 in every fold, which
+    # lowers the lift-alone test MAE by 0.10-0.16 degC.
+    # The default is kept at 1e-6 so earlier results (results/pod_sweep_l2_1e-6) stay reproducible.
     lin_lift_lags: Sequence[int] = (0, 1, 2, 4, 8)
     lin_lift_ridge: float = 1e-6
     # Extra lift regressors: the first k modes of the 2D field on its OWN 2D POD basis (lagged
@@ -120,7 +120,7 @@ class DataConfig:
     residual_scale: str = 'per_mode'
     # 'lift_x_white': PCA-whitened lift_x (training rows); components with singular value below
     # lift_whiten_tol * largest are dropped. Gradient training on the raw, strongly correlated lagged
-    # features stalled (paper §5.4, experiment D); whitening removes the ill-conditioning that least
+    # features stalled (method D of run_pod_sweep.py); whitening removes the ill-conditioning that least
     # squares handles exactly.
     lift_whiten_tol: float = 1e-6
 
@@ -158,7 +158,7 @@ class DataConfig:
 # Helpers
 # --------------------------------------------------------------------------
 def resolve_run(schedule: str, use_firedrake: bool, cfg: DataConfig):
-    """Canonical id ('pw10') -> (run_name, data_dir), as in MF_POD_data."""
+    """Canonical id ('pw10') -> (run_name, data_dir)."""
     if use_firedrake:
         return f'{schedule}{cfg.firedrake_suffix}', cfg.firedrake_dir
     return schedule.upper(), cfg.comsol_dir
@@ -560,7 +560,7 @@ def build_dataset(cfg: DataConfig, verbose: bool = True) -> MFDataset:
     lin_lift = fit_linear_lift(X_lift[tr], full[TARGET][tr], cfg.lin_lift_lags, cfg.lin_lift_ridge)
     lin_lift['k2d'] = k2d
     full['lf_lin_pod'] = apply_linear_lift(lin_lift, X_lift)
-    # the lift's own regressors as a network input (planned experiment 1, paper §5): the lagged
+    # the lift's own regressors as a network input (methods D-F of run_pod_sweep.py): the lagged
     # lf_on_hf_pod (+ 2D own-basis modes) at the lift's lags, without the constant column
     full['lift_x'] = lagged_features(X_lift, cfg.lin_lift_lags)[..., :-1]
     full['lift_x_white'], lift_white = whiten_features(full['lift_x'], tr, cfg.lift_whiten_tol)
@@ -582,7 +582,7 @@ def build_dataset(cfg: DataConfig, verbose: bool = True) -> MFDataset:
         elif cfg.residual_scale != 'per_mode':
             raise ValueError(f'unknown residual_scale {cfg.residual_scale!r}')
 
-    # ---- crucible masks (as in train_progressive_mf.py) -------------------------
+    # ---- crucible masks ---------------------------------------------------------
     x, y, z = c3[:, 0], c3[:, 1], c3[:, 2]
     zc = np.abs(z - 0.6)
     eps = 1e-2

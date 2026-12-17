@@ -5,8 +5,9 @@
 #   bash experiments/reproduce.sh gpu        # network trainings (GPU; days in total, see below)
 #   bash experiments/reproduce.sh analysis   # numbers and figures from results/ (CPU, minutes)
 #
-# Run from anywhere; all paths are relative to the repository root. The COMSOL data must be in data/
-# (or set FURNACE_DATA). The 'analysis' step alone needs only the files already in results/.
+# Run from anywhere; all paths are relative to the repository root. The cpu and gpu steps need the COMSOL data in
+# data/ (or set FURNACE_DATA). The analysis step gives every number from the files in results/ alone; without the
+# data it skips the three figures that show the data itself. cpu and gpu overwrite files in results/.
 #
 # Provenance of the commands:
 #   train_mf_compare.py  rebuilt from the saved config.json of every run (results/*/run_*/config.json) and
@@ -27,12 +28,12 @@ mkdir -p logs
 
 cpu() {
     # Linear lift alone: training-size study (needed by run_pod_sweep --lift-from below), lag sets, error fields
-    $PY experiments/lin_lift_ntrain_check.py                       # -> results/lin_lift_ntrain
-    $PY experiments/lin_lift_lag_check.py                          # -> results/lin_lift_lags
+    $PY experiments/lin_lift_ntrain_check.py --fresh               # -> results/lin_lift_ntrain
+    $PY experiments/lin_lift_lag_check.py --fresh                  # -> results/lin_lift_lags
     $PY experiments/lin_lift_error_locations.py --compute --hf-modes 48   # -> results/lin_lift_errors_lag16h
     # Table 3 (ablation, ridge sensitivity), leave-one-run-out selection, extrapolation
     $PY experiments/lin_lift_open_items.py cache
-    for cmd in ablation nested extrap; do $PY experiments/lin_lift_open_items.py $cmd; done
+    for cmd in ablation nested extrap; do $PY experiments/lin_lift_open_items.py $cmd --fresh; done
     $PY experiments/lin_lift_open_items.py summary                 # -> results/lin_lift_open_items/*/summary.csv
     # Fig. 3: 2D-vs-3D bias by region, mean over the 35 runs
     $PY experiments/region_bias_all_runs.py                        # -> results/region_bias_mean35.json
@@ -69,7 +70,7 @@ gpu() {
     done
     $PY analysis/aggregate_cv.py --out results/mf_compare      # also caches the per-run RMSE
 
-    # --- 48 modes, L2 0, 16 h lift (lags 0-32, 64 2D modes, ridge 1e-10): Figs. 5a, Table 4 ---
+    # --- 48 modes, L2 0, 16 h lift (lags 0-32, 64 2D modes, ridge 1e-10): Fig. 5, Table 4 ---
     local LIFT="--lin-lift-lags 0 1 2 4 8 16 32 --lin-lift-2d-modes 64 --lin-lift-ridge 1e-10"
     local TRAIN="--members 5 --l2 0 --epochs 15000 --patience 300 --device $DEVICE"
     for f in $FOLDS; do
@@ -78,6 +79,9 @@ gpu() {
         $PY experiments/run_pod_sweep.py --folds $f --modes 32 16 --methods A $TRAIN $LIFT --out results/pod_sweep_cv_l20
         # B at 16 and 32 modes
         $PY experiments/run_pod_sweep.py --folds $f --modes 16 32 --methods B $TRAIN $LIFT --out results/pod_sweep_cv_l20_B
+        # A with an L2 penalty of 1e-6 (Section 4.2; the settings of the original sweep)
+        $PY experiments/run_pod_sweep.py --folds $f --modes 16 32 48 --methods A --members 10 --l2 1e-6 --epochs 2000 \
+            --patience 100 --device $DEVICE --out results/pod_sweep_l2_1e-6
         # Table 4: MF-POD given the lift's inputs (C), 33-step windows
         $PY experiments/run_pod_sweep.py --folds $f --modes 48 --methods C --seq-length 33 $TRAIN $LIFT \
             --out results/exp2_mfpod_2dbasis
@@ -87,7 +91,7 @@ gpu() {
             --amsgrad --device $DEVICE --time-shift-eval --restart-eval --methods progressive \
             --levels lf_on_hf_pod:lstm,lf2d_lift:lstm,net_energy:dense --latent-dim 8 \
             --out results/exp2_progressive_2dbasis > logs/exp2_progressive_f$f.txt 2>&1
-        # Table 5, Fig. 5b: 5 and 10 training runs (3 random subsets per fold), lift chosen on validation
+        # Table 5, Fig. 5 right: 5 and 10 training runs (3 random subsets per fold), lift chosen on validation
         for n in 5 10; do
             $PY experiments/run_pod_sweep.py --folds $f --modes 48 --n-train $n --subsets 0 1 2 --methods A \
                 $TRAIN --lift-from results/lin_lift_ntrain/results.csv --out results/pod_sweep_ntrain_l20
@@ -95,14 +99,14 @@ gpu() {
                 $TRAIN --lift-from results/lin_lift_ntrain/results.csv --out results/pod_sweep_ntrain_l20_B
         done
     done
-    for d in pod_sweep_cv_l20 pod_sweep_cv_l20_B exp2_mfpod_2dbasis pod_sweep_ntrain_l20 pod_sweep_ntrain_l20_B; do
+    for d in pod_sweep_cv_l20 pod_sweep_cv_l20_B pod_sweep_l2_1e-6 exp2_mfpod_2dbasis pod_sweep_ntrain_l20 pod_sweep_ntrain_l20_B; do
         $PY experiments/run_pod_sweep.py --summary-only --out results/$d
     done
     # Table 6: extrapolation, 15 regular runs + pw17 -> irregular runs
     $PY experiments/run_pod_sweep.py --split-mode plus_one --plus-one-run pw17 --modes 16 32 48 --methods A B \
         $TRAIN $LIFT --out results/pod_sweep_extrap_l20
     $PY experiments/run_pod_sweep.py --summary-only --out results/pod_sweep_extrap_l20
-    # Section 6: error by POD mode band (reloads the pod_sweep_cv_l20 checkpoints; same machine)
+    # Section 5.2: error by POD mode band (reloads the pod_sweep_cv_l20 checkpoints; same machine)
     $PY experiments/mode_errors_l20.py                             # -> results/mode_errors_l20_by_fold.csv
 }
 

@@ -1,13 +1,14 @@
 #!/usr/bin/env python
 """
-lin_lift_open_items.py -- the open items of the paper plan, for the linear lift ALONE (no network).
+lin_lift_open_items.py -- further studies of the linear lift ALONE (no network).
 
 Same data, region filter, POD (randomized SVD, 64 computed modes, training runs only), nearest-neighbour
 embedding, regressors and ridge convention as mf_torch/data.py and lin_lift_ntrain_check.py. The 35 runs are
 read once into --cache (npz, outside the repo), so every experiment below takes seconds to minutes.
 
 Every experiment appends to <out>/<name>/results.csv one unit at a time (a fold, or a fold x subset) and
-skips finished units, so it can be split over several calls (--budget seconds per call):
+skips finished units, so it can be split over several calls (--budget seconds per call).
+--fresh deletes the experiment's results.csv first (the repository ships the finished one of extrap):
 
   cache      read the 35 COMSOL runs into --cache
   ablation   Table 3 + ridge sensitivity + fold spread: history (now / 4 h / 16 h) x 2D basis (none / 64)
@@ -17,8 +18,8 @@ skips finished units, so it can be split over several calls (--budget seconds pe
              leave-one-run-out INSIDE the n training runs (bases refitted in each inner fold); no
              validation runs are used. Same subsets as lin_lift_ntrain_check.py.
   extrap     unseen schedule types: regular -> irregular, irregular -> regular (selection by
-             leave-one-run-out inside the training runs), and the progressive_plus_one split of the LSTM
-             run results/mf_compare/run_20261007_110147 (selection on its validation runs).
+             leave-one-run-out inside the training runs), and the progressive_plus_one split of
+             run_pod_sweep.py --split-mode plus_one (Table 6; selection on its validation runs).
   restart    start from a non-uniform field at step s (no history; lags padded with step s), as the
              --restart-eval of train_mf_compare.py, and two fixes: restart-augmented training, and
              augmentation + the start-state 2D coefficients as decaying regressors.
@@ -145,10 +146,12 @@ def cv_split(fold):
 
 # ------------------------------------------------------------------ bookkeeping
 class Units:
-    def __init__(self, out, name, budget):
+    def __init__(self, out, name, budget, fresh=False):
         self.dir = os.path.join(out, name); os.makedirs(self.dir, exist_ok=True)
         self.path = os.path.join(self.dir, 'results.csv')
         self.done = set()
+        if fresh and os.path.exists(self.path):
+            os.remove(self.path)
         if os.path.exists(self.path) and os.path.getsize(self.path):
             self.done = set(pd.read_csv(self.path, usecols=['unit'])['unit'].astype(str))
         self.t0, self.budget, self.left = time.time(), budget, 0
@@ -175,7 +178,7 @@ class Units:
 
 # ------------------------------------------------------------------ experiments
 def ablation(F, a):
-    U = Units(a.out, 'ablation', a.budget)
+    U = Units(a.out, 'ablation', a.budget, a.fresh)
     for fold in range(5):
         unit = f'f{fold}'
         if not U.todo(unit):
@@ -237,7 +240,7 @@ def fit_eval(F, train, test, hf, name, ridge, configs=SIZE_CONFIGS):
 
 
 def nested(F, a):
-    U = Units(a.out, 'nested', a.budget)
+    U = Units(a.out, 'nested', a.budget, a.fresh)
     for fold in range(5):
         sp = cv_split(fold)
         train = sp['train']
@@ -260,7 +263,7 @@ def nested(F, a):
 
 
 def extrap(F, a):
-    U = Units(a.out, 'extrap', a.budget)
+    U = Units(a.out, 'extrap', a.budget, a.fresh)
     cfg = DataConfig(split_mode='progressive_plus_one', plus_one_run='pw17', seed=7)
     idx = _split_runs(cfg)
     po = {s: [cfg.runs[i] for i in v] for s, v in idx.items()}
@@ -292,7 +295,7 @@ def extrap(F, a):
 
 def restart(F, a):
     """Lift 16 h, 2D 64 (the headline configuration), ridge chosen on validation for the plain fit."""
-    U = Units(a.out, 'restart', a.budget)
+    U = Units(a.out, 'restart', a.budget, a.fresh)
     lags, k = LAGS['16h'], 64
     taus = (4, 16)                       # decay of the start-state regressors, in steps (2 h, 8 h)
 
@@ -393,7 +396,7 @@ def timing(F, a):
     res.append(dict(item='lift: fit (22 runs, 785 regressors, one ridge)', seconds=t_fit))
     res.append(dict(item='POD bases (3D 48 + 2D 64 modes) + projections, 35 runs', seconds=t_pod))
     import platform
-    df = pd.DataFrame(res); df['machine'] = f'{platform.machine()}, {os.cpu_count()} CPUs (Linux VM on the Mac)'
+    df = pd.DataFrame(res); df['machine'] = f'{platform.machine()}, {os.cpu_count()} CPUs, {platform.system()}'
     df.to_csv(os.path.join(out, 'summary.csv'), index=False)
     print(df.to_string(index=False))
 
@@ -417,7 +420,7 @@ def summary(a):
         lift = d[d.basis != 'POD floor']
         # ridge chosen per fold on validation
         key = ['fold', 'hf_modes', 'history', 'basis']
-        # selection on the standard grid RIDGES (as lin_lift_lags_check.py), so Table 3 matches the other
+        # selection on the standard grid RIDGES (as lin_lift_lag_check.py), so Table 3 matches the other
         # result files; the extra 1e-12 only enters the ridge-sensitivity table
         v = lift[lift.ridge >= min(RIDGES)].groupby(key + ['ridge']).val_mae.first().reset_index()
         sel = v.loc[v.groupby(key).val_mae.idxmin()][key + ['ridge']]
@@ -492,8 +495,9 @@ def summary(a):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('cmd', choices=['cache', 'ablation', 'nested', 'extrap', 'restart', 'timing', 'summary'])
-    p.add_argument('--cache', default=os.path.expanduser('~/.cache/graphite_norce/fields.npz'))
+    p.add_argument('--cache', default=os.path.expanduser('~/.cache/furnace_mf/fields.npz'))
     p.add_argument('--out', default='results/lin_lift_open_items')
+    p.add_argument('--fresh', action='store_true', help='recompute: delete <out>/<cmd>/results.csv first')
     p.add_argument('--budget', type=float, default=1e9, help='stop starting new units after this many seconds')
     p.add_argument('--sizes', type=int, nargs='+', default=[5, 10, 22])
     p.add_argument('--repeats', type=int, default=3)

@@ -1,4 +1,4 @@
-"""Paper versions of the poster figures (figures/*.pdf).
+"""The figures of the paper (figures/*.pdf).
 
 Reuses the plotting functions of analysis/figures.py (same data, same result files) with a
 paper style: Latin Modern Roman from the TeX tree (what amsart / Computer Modern documents use), Computer
@@ -7,8 +7,11 @@ included at its intended width (WIDTHS, in inches; \\textwidth is 6.3 in for A4 
 Include them at exactly that width, e.g. \\includegraphics[width=\\textwidth]{linear_lift}, so the fonts
 are not rescaled.
 
-    python paper/make_paper_figures.py                 # all, from the repository root
-    python paper/make_paper_figures.py linear_lift region_bias
+    python analysis/make_paper_figures.py                 # all figures of the paper, from the repository root
+    python analysis/make_paper_figures.py linear_lift region_bias
+
+geometry_2d, geometry_3d and power_plans are drawn from the COMSOL data (data/ or FURNACE_DATA) and are skipped, with
+a note, when it is missing. The others need only results/.
 """
 import importlib.util
 import json
@@ -26,21 +29,21 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, 'figures')
 os.makedirs(OUT, exist_ok=True)
 
-spec = importlib.util.spec_from_file_location('poster', os.path.join(ROOT, 'analysis', 'figures.py'))
+spec = importlib.util.spec_from_file_location('figures', os.path.join(ROOT, 'analysis', 'figures.py'))
 P = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(P)
 P.OUT = OUT
 
 TEXTWIDTH = 6.3                      # in; article, a4paper, 2.5 cm margins
 PT_TARGET = 9.0                      # label size on the page (\footnotesize at 11 pt)
-WIDTHS = {                           # figure -> (native width of the poster figure, width on the page)
+WIDTHS = {                           # figure -> (native width in analysis/figures.py, width on the page)
     'geometry':     (9.6,  TEXTWIDTH),
     'power_plans':  (5.2,  0.5 * TEXTWIDTH),
     'cv_results':   (8.55, 0.8 * TEXTWIDTH),     # included at 0.8\textwidth in main.tex
     'example_run':  (9.6,  TEXTWIDTH),
     'linear_lift':  (10.8, TEXTWIDTH),
     'region_bias':  (9.0,  TEXTWIDTH),
-    # data only (no difference panel): both fields in one figure, or one file each for subfigures
+    # fields only (no difference panel): both fields in one figure, or one file each for subfigures
     'geometry_data': (0.8 * TEXTWIDTH, 0.8 * TEXTWIDTH),
     'geometry_2d':   (0.4 * TEXTWIDTH, 0.4 * TEXTWIDTH),
     'geometry_3d':   (0.55 * TEXTWIDTH, 0.55 * TEXTWIDTH),
@@ -78,8 +81,8 @@ SERIF = ['Latin Modern Roman', 'CMU Serif', 'cmr10', 'DejaVu Serif'] if HAVE_LM 
 
 
 def paper_style(name):
-    """Set the poster module's FS and the rcParams so that, after scaling the native figure to its page
-    width, body text is PT_TARGET pt. The poster module draws text at 13*FS pt (labels), 14*FS (titles),
+    """Set FS in analysis/figures.py and the rcParams so that, after scaling the native figure to its page
+    width, body text is PT_TARGET pt. That module draws text at 13*FS pt (labels), 14*FS (titles),
     12*FS (ticks, legend) and some explicit sizes of 10.5-13*FS; the ratios are kept."""
     native, page = WIDTHS[name]
     s = page / native                       # scale applied by \includegraphics
@@ -100,7 +103,7 @@ def paper_style(name):
 
 
 class _hook:
-    """Run `fn(fig)` on the poster figure right before it is saved (legend placement etc.)."""
+    """Run `fn(fig)` on a figure of analysis/figures.py right before it is saved (legend placement etc.)."""
     def __init__(self, fn): self.fn = fn
     def __enter__(self):
         self._subplots = P.plt.subplots
@@ -218,7 +221,7 @@ def fig_geometry_data(names, run='pw17', t_h=7.0, z_slice=0.6):
 
 def fig_regions(z_slice=0.6):
     """Schematic of the furnace regions: 2D axisymmetric cross-section (r, z) and the horizontal slice
-    of the 3D wedge at z = z_slice, coloured by material. Dimensions from firedrake_port_plan.md, Sec. 2."""
+    of the 3D wedge at z = z_slice, coloured by material. Dimensions of the COMSOL models."""
     from matplotlib.patches import Rectangle, Wedge, Patch
     paper_style('regions')
     fs = plt.rcParams['font.size']
@@ -281,7 +284,26 @@ def fig_regions(z_slice=0.6):
     plt.close(fig)
 
 
+PAPER = ['geometry_2d', 'geometry_3d', 'power_plans', 'region_bias', 'cv_results', 'linear_lift', 'regions']
+RAW_DATA = {       # figures drawn from files that are not in the repository -> those files
+    'geometry': ['PW17_T2D.csv', 'PW17_T3D.csv'], 'geometry_data': ['PW17_T2D.csv', 'PW17_T3D.csv'],
+    'geometry_2d': ['PW17_T2D.csv', 'PW17_T3D.csv'], 'geometry_3d': ['PW17_T2D.csv', 'PW17_T3D.csv'],
+    'power_plans': [f'PW{i}_Results.csv' for i in range(1, 36)],
+}
+
+
+def drop_without_data(names):
+    missing = [n for n in names if not all(os.path.exists(os.path.join(P.DATA, f)) for f in RAW_DATA.get(n, []))]
+    if missing:
+        print(f'[note] skipped {", ".join(missing)}: needs the COMSOL data, not found in {P.DATA} (set FURNACE_DATA)')
+    return [n for n in names if n not in missing]
+
+
 def main(names):
+    unknown = sorted(set(names) - set(WIDTHS))
+    if unknown:
+        sys.exit(f'unknown figure(s) {unknown}; choose from {sorted(WIDTHS)}')
+    names = drop_without_data(names)
     print('Latin Modern Roman:', 'found in the TeX tree' if HAVE_LM else 'NOT found, falling back to ' + SERIF[0])
     if 'geometry' in names:
         paper_style('geometry'); P.fig_geometry()
@@ -297,7 +319,7 @@ def main(names):
             paper_style('example_run')
             def fix(fig):
                 fig.subplots_adjust(wspace=0.42)
-                fig.axes[1].set_ylabel('MAE, 3D field (°C)')      # the poster's label runs into the left title
+                fig.axes[1].set_ylabel('MAE, 3D field (°C)')      # the original label runs into the left title
                 legends_below(fig, ncol=2)
             with _hook(fix):
                 P.fig_example()
@@ -311,4 +333,4 @@ def main(names):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1:] or list(WIDTHS))
+    main(sys.argv[1:] or PAPER)

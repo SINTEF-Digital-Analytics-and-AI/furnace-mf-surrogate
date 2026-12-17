@@ -2,7 +2,7 @@
 """
 run_pod_sweep.py -- how much room is left in the POD basis?
 
-Repeats the comparison of MF_linear_lift_demo.ipynb for several numbers of HF POD modes:
+Compares two formulations of MF-POD for several numbers of HF POD modes:
 
   A  current formulation   inputs net_energy + lf_on_hf_pod (nearest-neighbour lift), target HF - LF
   B  linear lift           inputs net_energy + lf_lin_pod   (lagged ridge regression),  target HF - W.LF
@@ -19,7 +19,7 @@ run in parallel processes:
   for f in 0 1 2 3 4; do python run_pod_sweep.py --folds $f --device cuda & done; wait
   python run_pod_sweep.py --summary-only            # aggregate whatever has been written so far
 
-Improved linear lift (2026-10-16, see lin_lift_2d_check.py): also regress on the 2D field's own POD
+Improved linear lift: also regress on the 2D field's own POD
 basis and use a smaller ridge penalty. Use a separate --out, since the lift changes model B and the
 references (the script refuses to reuse a directory written with other lift settings):
 
@@ -34,22 +34,24 @@ per fold / subset / mode count, the lift configuration and ridge chosen there on
   for f in 0 1 2 3 4; do python run_pod_sweep.py --folds $f --modes 48 --n-train 5 --subsets 0 1 2 --members 5 \
       --lift-from results/lin_lift_ntrain/results.csv --out results/pod_sweep_ntrain --device cuda & done; wait
 
-Extrapolation split (2026-10-29, paper §5.5 TODO): --split-mode plus_one trains on the 15 regular runs + --plus-one-run
-(pw17), validates and tests on the remaining irregular runs (the split of the L2 1e-6 LSTM run
-results/mf_compare/run_20261007_110147 and of lin_lift_open_items.py extrap). One "fold", file tag _plus1:
+Extrapolation split (Table 6): --split-mode plus_one trains on the 15 regular runs + --plus-one-run
+(pw17), validates and tests on the remaining irregular runs (the split
+of lin_lift_open_items.py extrap). One "fold", file tag _plus1:
 
   python run_pod_sweep.py --split-mode plus_one --modes 16 32 48 --methods A B --members 5 --l2 0 \
       --epochs 15000 --patience 300 --lin-lift-lags 0 1 2 4 8 16 32 --lin-lift-2d-modes 64 --lin-lift-ridge 1e-10 \
       --out results/pod_sweep_extrap_l20 --device cuda
 
-Whitened dense model (paper §5.4 TODO): methods E (linear only) and F (linear + MLP) on 'lift_x_white':
+Whitened dense model (not in the paper): methods E (linear only) and F (linear + MLP) on 'lift_x_white':
 
   for f in 0 1 2 3 4; do python run_pod_sweep.py --folds $f --modes 48 --methods E F --members 5 --l2 0 \
       --epochs 15000 --patience 1000 --lin-lift-lags 0 1 2 4 8 16 32 --lin-lift-2d-modes 64 --lin-lift-ridge 1e-10 \
       --out results/exp1_dense_whitened --device cuda & done; wait
 
 Outputs: <out>/by_run.csv (one row per mode, fold, model, test run: MAE, RMSE, p99, p99.9, max),
-<out>/summary.csv and a printed table pooled over the test runs of all folds.
+<out>/summary.csv and a printed table pooled over the test runs of all folds. The rows of the trained networks also
+record the window length, L2 penalty, epoch limit and patience (added after the runs in results/ were made; their
+settings are the ones in reproduce.sh).
 """
 import argparse
 import glob
@@ -73,10 +75,10 @@ from mf_torch.models import MFPODLSTM, LiftFeatureMLP                           
 CONFIGS = {
     'A: NN lift, HF-LF':       dict(inputs=['net_energy', 'lf_on_hf_pod'], target='hf_minus_lf'),
     'B: linear lift, HF-W.LF': dict(inputs=['net_energy', 'lf_lin_pod'],   target='hf_minus_lin'),
-    # planned experiments (paper §5, "networks given the lift's information"); need --lin-lift-2d-modes > 0
+    # networks given the lift's information (need --lin-lift-2d-modes > 0): C is in Table 4, D is not in the paper
     'C: NN lift + 2D basis, HF-LF': dict(inputs=['net_energy', 'lf_on_hf_pod', 'lf2d_lift'], target='hf_minus_lf'),
     'D: dense on lift features, HF': dict(inputs=['lift_x'], target='hf', model='dense'),
-    # rerun of D (paper §5.4 TODO): PCA-whitened lift features, residual target; E is the linear map alone,
+    # variants of D, not in the paper: PCA-whitened lift features, residual target; E is the linear map alone,
     # trained by gradient descent, and should reproduce the lift (its exact least-squares solution)
     'E: linear on whitened lift features, HF-LF': dict(inputs=['lift_x_white'], target='hf_minus_lf',
                                                       model='dense', layers=0),
@@ -116,7 +118,7 @@ def parse_args():
                    help='shared: one scale factor for all modes of the residual target (loss in degC)')
     p.add_argument('--device', default='auto')
     p.add_argument('--methods', nargs='+', default=['A', 'B'], choices=['A', 'B', 'C', 'D', 'E', 'F'],
-                   help='C, D: planned experiments; C wants --seq-length >= 33, D --seq-length 1')
+                   help='C needs --seq-length >= 33 to see the 16 h of history of the lift; D wants --seq-length 1')
     p.add_argument('--n-train', type=int, default=0, help='train on subsets of this many training runs (0 = all)')
     p.add_argument('--subsets', type=int, nargs='+', default=[0], help='which random subsets (with --n-train)')
     p.add_argument('--lift-from', default=None,
@@ -291,7 +293,8 @@ def main():
                 member_mae = np.mean([np.mean([e['mae'] for e in run_errors(ds, p)]) for p in preds])
                 for r in run_errors(ds, ens):
                     rows.append(dict(**extra, modes=modes, fold=fold, model=name, members=a.members,
-                                     member_mae=member_mae, **r))
+                                     member_mae=member_mae, seq_length=a.seq_length, l2=a.l2, max_epochs=a.epochs,
+                                     patience=a.patience, **r))
             pd.DataFrame(rows).to_csv(os.path.join(a.out, f'by_run_pod{modes}_f{fold}{tag}.csv'), index=False)
             print(pd.DataFrame(rows).groupby('model')[['mae', 'rmse', 'p999', 'max']].mean()
                   .reindex(ORDER).round(2).to_string())

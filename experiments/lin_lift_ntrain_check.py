@@ -15,6 +15,7 @@ Each is fitted with every ridge penalty in --ridges; the penalty, and for the 't
 configuration, are chosen on the validation MAE. Reported: test MAE pooled over the fold's 7 test runs.
 
   python lin_lift_ntrain_check.py --folds 0           # appends to <out>/results.csv, skips finished subsets
+  python lin_lift_ntrain_check.py --fresh             # recompute (the repository ships a finished results.csv)
   python lin_lift_ntrain_check.py --summary-only
 """
 import argparse
@@ -46,6 +47,7 @@ def parse_args():
     p.add_argument('--ridges', type=float, nargs='+', default=[1e-10, 1e-8, 1e-6, 1e-4, 1e-3, 1e-2, 1e-1])
     p.add_argument('--seed', type=int, default=7)
     p.add_argument('--out', default='results/lin_lift_ntrain')
+    p.add_argument('--fresh', action='store_true', help='delete <out>/results.csv first and recompute everything')
     p.add_argument('--summary-only', action='store_true')
     return p.parse_args()
 
@@ -97,6 +99,8 @@ def main():
     path = os.path.join(a.out, 'results.csv')
     if a.summary_only:
         summarize(a.out); return
+    if a.fresh and os.path.exists(path):
+        os.remove(path)
     done = set()
     if os.path.exists(path) and os.path.getsize(path) > 0:
         d = pd.read_csv(path)

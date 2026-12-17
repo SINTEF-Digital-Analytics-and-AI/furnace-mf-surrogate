@@ -106,7 +106,7 @@
  },
  "cool-2d3d-pct": {
   "text": "0.3",
-  "value": 0.3205380378835872,
+  "value": 0.3205380378835897,
   "source": "data/PW*_Results.csv (max over runs and times, relative to the final 3D cooling energy)"
  },
  "cv16-2D-cihi": {
@@ -391,7 +391,7 @@
  },
  "emax-mwh": {
   "text": "18.75",
-  "value": 18.747750505279917,
+  "value": 18.74775050527991,
   "source": "data/PW*_Results.csv"
  },
  "emin-mwh": {
@@ -401,7 +401,7 @@
  },
  "enom-mwh": {
   "text": "18.66",
-  "value": 18.661069876169,
+  "value": 18.661069876168998,
   "source": "data/PW*_Results.csv (10 h at full power)"
  },
  "err-cru-nodes": {
@@ -814,6 +814,21 @@
   "value": 0.1692733609382971,
   "source": "results/lin_lift_open_items/ablation/summary.csv"
  },
+ "mfpod-ltwo-mae-16": {
+  "text": "1.40",
+  "value": 1.400049174734276,
+  "source": "results/pod_sweep_l2_1e-6 (per-fold files)"
+ },
+ "mfpod-ltwo-mae-32": {
+  "text": "1.17",
+  "value": 1.1738144623387652,
+  "source": "results/pod_sweep_l2_1e-6 (per-fold files)"
+ },
+ "mfpod-ltwo-mae-48": {
+  "text": "1.28",
+  "value": 1.2805526604995259,
+  "source": "results/pod_sweep_l2_1e-6 (per-fold files)"
+ },
  "mfpod-mae-16": {
   "text": "1.07",
   "value": 1.0694071503794162,
@@ -1106,13 +1121,28 @@
  },
  "pmax-mw": {
   "text": "1.87",
-  "value": 1.8661069876168999,
+  "value": 1.8661069876168996,
   "source": "data/PW*_Results.csv"
  },
  "pyro-median-dev": {
   "text": "99",
-  "value": 99.05855066513504,
+  "value": 99.0585506651355,
   "source": "data/PW*_Results.csv + mf_torch.comsol_io.simulate_unreliable_pyrometer_batch (seed 7, readings above 1500 degC)"
+ },
+ "pyro-share-low": {
+  "text": "52",
+  "value": 52.19347581552306,
+  "source": "data/PW*_Results.csv + mf_torch.comsol_io.simulate_unreliable_pyrometer_batch (seed 7, readings above 1500 degC): share 90-100 degC below the truth (%)"
+ },
+ "pyro-share-near": {
+  "text": "36",
+  "value": 35.65804274465692,
+  "source": "data/PW*_Results.csv + mf_torch.comsol_io.simulate_unreliable_pyrometer_batch (seed 7, readings above 1500 degC): share within 15 degC of the truth (%)"
+ },
+ "pyro-step-change": {
+  "text": "84",
+  "value": 84.04332344646036,
+  "source": "data/PW*_Results.csv: median |change| of the true 3D pyrometer reading per 0.5 h step, steps above 1500 degC"
  },
  "ridge-mae-48-em1": {
   "text": "13.78",

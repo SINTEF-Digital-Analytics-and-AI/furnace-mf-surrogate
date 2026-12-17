@@ -12,7 +12,7 @@ stopping, init) and the SAME seed:
 
 Progressive presets (--progressive):
   furnace   L0 net_energy (dense) -> L1 lf2d_pod (lstm) -> L2 pyro (lstm)
-            (the hierarchy of train_progressive_mf.py / MF_POD_progressive.ipynb)
+            (ordered by when the inputs become available)
   aligned   L0 time (dense) -> L1 lf_on_hf_pod (lstm)
             (exactly the baseline's inputs: at level 1 only the architecture differs)
   or a custom spec: --levels "time:dense,lf_on_hf_pod:lstm,pyro:lstm"
@@ -22,11 +22,11 @@ Examples
   python train_mf_compare.py --runs pw1 pw2 pw3 pw4 pw10 --split-mode explicit \
       --train-runs pw1 pw2 pw3 --val-runs pw4 --test-runs pw10 --members 1 --epochs 30
 
-  # full comparison, same split as train_progressive_mf.py
+  # full comparison, trained on the regular runs + pw17
   python train_mf_compare.py --split-mode progressive_plus_one --members 10 --progressive furnace
 
-  # Firedrake 2D as LF
-  python train_mf_compare.py --firedrake-2d ...
+The --firedrake-* options read the fields from .npz files of another solver instead of the COMSOL data. They were not
+used for the paper, and those files are not part of this repository.
 
 Outputs under <out>/run_<ID>/ : config.json, status.json, checkpoints/*.pt,
 results.pkl (predictions, histories, bases, ...), metrics.json.

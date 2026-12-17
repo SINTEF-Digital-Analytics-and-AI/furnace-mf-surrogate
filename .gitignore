@@ -1,4 +1,4 @@
-# COMSOL data and large result files: archived on Zenodo (see README)
+# COMSOL data and large result files (see README)
 data/*
 !data/README.md
 results/mf_compare/*/results.pkl

@@ -7,80 +7,10 @@ treatment zone surfaces, etc.
 """
 
 import os
-import json
 import pandas as pd
 import numpy as np
 
 from mf_torch.paths import DATA_DIR
-
-
-def build_run_config(run_id, seed, tensorflow_version, data, pod, training,
-                      latent_dims, hparams_common, params_by_level,
-                      pyrometer=None, timestamp_started=None):
-    """
-    Build the `run_config` dict recorded alongside a training run's saved
-    weights (shared by the notebook and `train_progressive_mf.py`, so both
-    write the exact same schema instead of two hand-maintained copies that
-    can silently drift apart).
-
-    Parameters
-    ----------
-    run_id : str
-    seed : int
-    tensorflow_version : str
-    data : dict
-        e.g. {'n_runs_total', 'train_runs', 'val_runs', 'test_runs',
-        'n_train', 'n_val', 'n_test'}.
-    pod : dict
-        e.g. {'n_POD_3d', 'n_POD_2d', 'n_POD_large'}.
-    training : dict
-        e.g. {'n_simulations', 'n_epochs_ceiling', 'patience', 'seq_length',
-        'seq_freq', 'loss_fn'}.
-    latent_dims : dict
-        e.g. {'level1', 'level2', 'level3'}.
-    hparams_common : dict
-    params_by_level : dict
-        e.g. {'level1', 'level2', 'level3'}.
-    pyrometer : dict or None
-        Whether/how the simulated unreliable-pyrometer sensor model (see
-        `simulate_unreliable_pyrometer`) fed Level 3 for this run -- e.g.
-        {'use_noisy_pyro', 'threshold_C', 'bias_high_C', 'bias_low_base_C',
-        'bias_low_slope', 'hold_high_mean_hours', 'hold_low_mean_hours',
-        'min_gap_C', 'max_deviation_C', 'noise_seed'}. `None` if this run
-        predates the sensor model (or always used the clean signal).
-    timestamp_started : str or None
-        ISO timestamp; defaults to "now" if not given.
-
-    Returns
-    -------
-    dict, with an empty 'training_log' list ready to be appended to as
-    (simulation, level) entries complete.
-    """
-    from datetime import datetime
-    run_config = {
-        'run_id': run_id,
-        'timestamp_started': timestamp_started or datetime.now().isoformat(timespec='seconds'),
-        'tensorflow_version': tensorflow_version,
-        'seed': seed,
-        'data': data,
-        'pod': pod,
-        'training': training,
-        'latent_dims': latent_dims,
-        'hparams_common': hparams_common,
-        'params_by_level': params_by_level,
-        'training_log': [],
-    }
-    if pyrometer is not None:
-        run_config['pyrometer'] = pyrometer
-    return run_config
-
-
-def save_run_config(run_config, run_dir):
-    """Write `run_config` to `<run_dir>/run_config.json` (indent=2, default=str).
-    Safe to call repeatedly (e.g. after every completed (sim, level)) so an
-    interrupted run still leaves a valid, complete-so-far record on disk."""
-    with open(os.path.join(run_dir, 'run_config.json'), 'w') as f:
-        json.dump(run_config, f, indent=2, default=str)
 
 
 def simulate_unreliable_pyrometer(pyro_true, times, threshold_C=1500.0,
@@ -220,7 +150,7 @@ def simulate_unreliable_pyrometer_batch(pyro_true_2d, times, seed=0, **kwargs):
 def load_temperature_data(run_name, data_type, data_dir=DATA_DIR):
     """
     Load temperature data from CSV files in data format, or from a
-    matching .npz (firedrake_port Sec.6 Step 2.5 output) if one is present.
+    matching .npz (fields of another solver) if one is present.
     
     Parameters:
     -----------
@@ -245,9 +175,8 @@ def load_temperature_data(run_name, data_type, data_dir=DATA_DIR):
         just coords/T/times; callers that only use coords/T/times, e.g. the
         POD tooling, need no changes)
     """
-    # firedrake_port Sec.6 Step 2.5: model/solver_2d.py's --npz-out writes an
-    # {run_name}_{data_type}.npz with exactly this function's own
-    # (coords, T, times) contract -- coords in metres, T in degC, times in
+    # An optional {run_name}_{data_type}.npz (e.g. from another solver) holds
+    # this function's own (coords, T, times) -- coords in metres, T in degC, times in
     # hours, T shaped (N_nodes, N_times) -- so if one exists alongside the
     # COMSOL CSVs, prefer it with no change needed at any call site.
     npz_filepath = os.path.join(data_dir, f'{run_name}_{data_type}.npz')

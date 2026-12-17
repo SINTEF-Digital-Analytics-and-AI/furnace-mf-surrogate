@@ -1,4 +1,5 @@
-"""Plotting functions and reference levels used by make_paper_figures.py (first written for the MORe 2026 poster).
+"""Plotting functions and reference levels used by make_paper_figures.py. The default style here is for large-format
+figures; make_paper_figures.py sets the style of the paper.
 
 Reads only data/, the 5-fold CV runs in results/mf_compare/ (results.pkl) and the
 summary CSVs of the linear-lift studies in results/ (fig_linear_lift);
@@ -22,11 +23,11 @@ RES = os.path.join(ROOT, 'results', 'mf_compare')
 os.makedirs(OUT, exist_ok=True)
 
 def _register_tex_carlito():
-    """Make the Carlito font (the poster's body font) available to matplotlib.
+    """Make the Carlito font (default font of this module) available to matplotlib.
 
     The LaTeX `carlito` package ships the .ttf files inside the TeX tree, where matplotlib
-    does not look. Ask kpsewhich for them and register them, so the figures use the same
-    font as the poster on any machine with that LaTeX package. Silent no-op otherwise
+    does not look. Ask kpsewhich for them and register them, so the figures look
+    the same on any machine with that LaTeX package. Silent no-op otherwise
     (a system-wide Carlito, if installed, is found by matplotlib anyway)."""
     import shutil, subprocess
     from matplotlib import font_manager
@@ -44,9 +45,8 @@ def _register_tex_carlito():
 
 _register_tex_carlito()
 
-# Text size in the figures. They are drawn at ~7-10 in and scaled up on the poster, so FS
-# sets how large their text is next to the poster's (FS = 1: 13 pt labels).
-FS = float(os.environ.get('POSTER_FIG_FS', 1.4))
+# Text size in the figures, relative to 13 pt labels.
+FS = float(os.environ.get('FIG_FS', 1.4))
 C_MF, C_PROG, C_LF, C_REF, C_TRUE = '#1B5E9A', '#2BA39A', '#E0742B', '#8C8C8C', '#222222'
 CMAP = 'inferno'
 plt.rcParams.update({'font.family': ['Carlito', 'DejaVu Sans'], 'mathtext.fontset': 'custom',
@@ -299,15 +299,14 @@ def fig_example():
           f'probe {c3[probe]}; LF MAE {np.abs(T_lf - T).mean():.1f}')
 
 
-C_LIN = '#7B2D8E'   # linear lift (purple, matches cLIN in the poster)
-C_LIN_NN = '#6B8E23'   # MF-POD on the linear lift (olive green, matches cLIN_NN in the poster)
+C_LIN = '#7B2D8E'   # linear lift (purple)
+C_LIN_NN = '#6B8E23'   # MF-POD on the linear lift (olive green)
 
 
 def fig_linear_lift():
     """Linear lift vs. the LSTM surrogates: (a) test MAE vs. number of HF POD modes,
     (b) test MAE vs. number of 3D training runs at 48 modes.
-    MF-POD on the rotated 2D field: results/pod_sweep_cv_l20 (L2 0, up to 15000 epochs; 2026-10-27), which
-    replaces results/pod_sweep (L2 1e-6, 2000 epochs: over-regularised). Panel (b): its 5/10-run points come
+    MF-POD on the rotated 2D field: results/pod_sweep_cv_l20 (L2 0, up to 15000 epochs). Panel (b): its 5/10-run points come
     from results/pod_sweep_ntrain_l20 when present, else the MF-POD curve is left out of panel (b).
     The linear lift alone (16 h history, 64 2D modes) and the POD floor are the reference rows of the same
     runs; MF-POD on the lift: results/pod_sweep_cv_l20_B (16, 32 modes) and pod_sweep_cv_l20 (48).
@@ -329,8 +328,7 @@ def fig_linear_lift():
     ]
     # training-size study at 48 modes, one setup at every size: the lift configuration and ridge chosen
     # on the validation runs (lin_lift_ntrain, 'tuned'), and 5-member LSTM ensembles on that lift
-    # (pod_sweep_ntrain, which also holds the 22-run point). Panel (a) uses the fixed 16 h lift and
-    # 10-member ensembles, so its 22-run values differ slightly.
+    # (pod_sweep_ntrain_l20_B; the 22-run point is the full cross-validation of panel (a)).
     nt = pd.read_csv(f'{R}/lin_lift_ntrain/summary.csv')
     nt = nt[nt.hf_modes == 48].set_index(['config', 'n_train'])['test_mae']
     n_runs = [5, 10, 22]
