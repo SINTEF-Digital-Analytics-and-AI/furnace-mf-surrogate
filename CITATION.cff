@@ -2,6 +2,8 @@ cff-version: 1.2.0
 message: If you use this code, please cite the paper below.
 title: "Code for: Surrogate models for a graphite production furnace"
 type: software
+license: MIT
+repository-code: "https://github.com/SINTEF-Digital-Analytics-and-AI/furnace-mf-surrogate"
 authors: &authors
   - {family-names: Galtung, given-names: Sondre T., orcid: "https://orcid.org/0000-0001-8146-5069"}
   - {family-names: Robbiani, given-names: Giulia, orcid: "https://orcid.org/0009-0003-4914-075X"}

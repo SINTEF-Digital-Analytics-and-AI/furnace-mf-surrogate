@@ -111,7 +111,10 @@ per fold, stratified by regular and irregular schedules).
 
 ## Licence
 
-Code: [to be decided before publication]. The simulation data at **[DOI]** are licensed under CC BY 4.0.
+The code is licensed under the MIT licence (see `LICENSE`), except `mf_torch/mfnn.py`, which is the original
+MF-POD network by Paolo Conti ([ContiPaolo/MultiFidelity_POD](https://github.com/ContiPaolo/MultiFidelity_POD)),
+included unchanged; its copyright remains with its author. The simulation data at **[DOI]** are licensed under
+CC BY 4.0.
 
 ## Acknowledgements
 

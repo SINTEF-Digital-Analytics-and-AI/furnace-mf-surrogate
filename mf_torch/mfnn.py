@@ -1,4 +1,6 @@
 """MF-POD LSTM network (MultiFidelityNN), from the original MF-POD code, unchanged.
+Source: https://github.com/ContiPaolo/MultiFidelity_POD. Not covered by this repository's MIT licence;
+copyright remains with the author.
 
 @author: Paolo Conti
 """
